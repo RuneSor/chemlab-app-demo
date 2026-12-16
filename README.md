@@ -48,5 +48,4 @@ sammen heter, og hvordan den ser ut. «Slå opp»-knappen er derfor ikke aktiv e
 
 ## Om dette repoet
 Repoet inneholder bare den publiserte appen, README og skjermbildene. Appen utvikles i et eget repo, og filene her
-oppdateres automatisk ved hver publisering. Endringer i app-filene bør derfor ikke gjøres her.
-Skjermbildene lages med `tools/screenshots.mjs` (se kommentaren øverst i filen).
+oppdateres ved hver publisering.
