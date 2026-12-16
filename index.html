@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1720">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kjemilab">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>Kjemilab</title>
+  <style>
+    :root {
+      --bg: #0f1720;
+      --panel: #16212d;
+      --panel-2: #1e2b3a;
+      --text: #e8eef4;
+      --muted: #8ea0b2;
+      --accent: #5eead4;
+      --accent-ink: #0f1720;
+      --danger: #f87171;
+      --radius: 10px;
+      --cell: 44px;
+      --gap: 3px;
+
+      /* Element categories */
+      --cat-alkali-metal: #f87171;
+      --cat-alkaline-earth-metal: #fb923c;
+      --cat-transition-metal: #fbbf24;
+      --cat-post-transition-metal: #a3e635;
+      --cat-metalloid: #34d399;
+      --cat-nonmetal: #38bdf8;
+      --cat-noble-gas: #a78bfa;
+      --cat-lanthanide: #f472b6;
+      --cat-actinide: #e879f9;
+      --cat-unknown: #64748b;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    [hidden] { display: none !important; }
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-bottom: 1px solid var(--panel-2);
+    }
+    .topbar h1 { margin: 0; font-size: 1.2rem; letter-spacing: .02em; }
+    .icon-btn {
+      background: var(--panel); border: 1px solid var(--panel-2); border-radius: 999px;
+      min-width: 44px; min-height: 44px; font-size: 1.2rem;
+    }
+
+    /* Layout: table on top, bench below (mobile); side by side on wide screens */
+    main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .table-wrap { overflow-x: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
+    @media (min-width: 1100px) {
+      main { flex-direction: row; }
+      .table-wrap { flex: 1; }
+      .bench { width: 340px; border-left: 1px solid var(--panel-2); border-top: 0 !important; position: static !important; }
+      :root { --cell: 52px; }
+    }
+
+    /* Periodic table */
+    .pt {
+      display: grid;
+      grid-template-columns: repeat(18, var(--cell));
+      grid-template-rows: repeat(7, var(--cell)) calc(var(--cell) / 3) repeat(2, var(--cell));
+      gap: var(--gap);
+      width: max-content;
+      margin: 0 auto;
+    }
+    .el {
+      position: relative;
+      border: 0; border-radius: 6px; padding: 0;
+      background: var(--panel);
+      border-top: 4px solid var(--cat, var(--cat-unknown));
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      line-height: 1;
+      transition: transform .08s ease, background .15s;
+    }
+    .el:hover, .el:focus-visible { background: var(--panel-2); outline: 2px solid var(--cat); outline-offset: 0; }
+    .el:active { transform: scale(.92); }
+    .el .num { position: absolute; top: 3px; left: 4px; font-size: .55rem; color: var(--muted); }
+    .el .sym { font-size: 1.05rem; font-weight: 700; }
+    .el .badge {
+      position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px;
+      border-radius: 9px; background: var(--accent); color: var(--accent-ink);
+      font-size: .7rem; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+    .placeholder {
+      border-radius: 6px; border: 1px dashed var(--panel-2); color: var(--muted);
+      font-size: .55rem; display: flex; align-items: center; justify-content: center; text-align: center;
+    }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; margin: 12px auto 0; max-width: 900px; }
+    .legend span { font-size: .75rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--cat); display: inline-block; }
+
+    /* Workbench */
+    .bench {
+      background: var(--panel);
+      border-top: 1px solid var(--panel-2);
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      position: sticky; bottom: 0;
+    }
+    .bench h2 { margin: 0 0 8px; font-size: .9rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .bench-items { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; }
+    .bench-empty { color: var(--muted); font-size: .9rem; margin: 10px 0; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: var(--panel-2); border-radius: 999px; padding: 2px;
+    }
+    .chip .chip-sym { padding: 0 8px; font-weight: 700; background: none; border: 0; min-height: 36px; color: var(--cat); }
+    .chip .chip-count { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+    .chip .step { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--panel); font-size: 1.1rem; }
+    .formula { font-size: 1.8rem; font-weight: 700; margin: 12px 0 4px; min-height: 2.2rem; }
+    .formula-meta { color: var(--muted); font-size: .85rem; margin: 0 0 10px; min-height: 1.1rem; }
+    .bench-actions { display: flex; gap: 8px; }
+    .btn {
+      flex: 1; min-height: 44px; border-radius: var(--radius);
+      border: 1px solid var(--panel-2); background: var(--panel-2);
+    }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .hint { color: var(--muted); font-size: .8rem; margin: 8px 0 0; }
+
+    /* Element dialog */
+    dialog {
+      border: 0; border-radius: 16px; padding: 0; width: min(92vw, 460px);
+      background: var(--panel); color: var(--text);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, .6); }
+    .dlg-head { display: flex; gap: 14px; align-items: center; padding: 16px; border-bottom: 1px solid var(--panel-2); }
+    .dlg-tile {
+      width: 64px; height: 64px; border-radius: 10px; background: var(--panel-2); border-top: 5px solid var(--cat);
+      display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 700;
+    }
+    .dlg-head h3 { margin: 0; font-size: 1.3rem; }
+    .dlg-head p { margin: 2px 0 0; color: var(--muted); font-size: .85rem; }
+    .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; padding: 14px 16px; margin: 0; font-size: .9rem; }
+    .facts dt { color: var(--muted); }
+    .facts dd { margin: 0; }
+    .summary { padding: 0 16px; font-size: .9rem; line-height: 1.45; color: #cbd5e1; max-height: 30vh; overflow: auto; }
+    .dlg-actions { display: flex; gap: 8px; padding: 14px 16px 16px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1 data-i18n="title">Kjemilab</h1>
+    <button id="langBtn" class="icon-btn" type="button"></button>
+  </header>
+
+  <main>
+    <section class="table-wrap" aria-labelledby="ptHeading">
+      <h2 id="ptHeading" class="visually-hidden" data-i18n="periodicTable">Periodesystemet</h2>
+      <div id="periodicTable" class="pt"></div>
+      <div id="legend" class="legend"></div>
+    </section>
+
+    <section class="bench" aria-labelledby="benchHeading">
+      <h2 id="benchHeading" data-i18n="bench">Arbeidsbenk</h2>
+      <div id="benchItems" class="bench-items"></div>
+      <p id="formula" class="formula" aria-live="polite"></p>
+      <p id="formulaMeta" class="formula-meta"></p>
+      <div class="bench-actions">
+        <button id="clearBtn" class="btn" type="button" data-i18n="clear">Tøm</button>
+        <button id="lookupBtn" class="btn primary" type="button" data-i18n="lookup">Slå opp</button>
+      </div>
+      <p id="lookupHint" class="hint" data-i18n="lookupComingSoon">Oppslag mot PubChem kommer i steg 3.</p>
+    </section>
+  </main>
+
+  <dialog id="elementDialog">
+    <div class="dlg-head">
+      <div id="dlgTile" class="dlg-tile"></div>
+      <div>
+        <h3 id="dlgName"></h3>
+        <p id="dlgSub"></p>
+      </div>
+    </div>
+    <dl id="dlgFacts" class="facts"></dl>
+    <p id="dlgSummary" class="summary"></p>
+    <div class="dlg-actions">
+      <button id="dlgClose" class="btn" type="button" data-i18n="close">Lukk</button>
+      <button id="dlgAdd" class="btn primary" type="button" data-i18n="addToBench">Legg på benken</button>
+    </div>
+  </dialog>
+
+  <script>
+    "use strict";
+
+    // ---------- i18n ----------
+    const LANGS = { no: { flag: "🇳🇴", name: "Norsk" }, en: { flag: "🇬🇧", name: "English" } };
+    const I18N = {
+      no: {
+        title: "Kjemilab",
+        periodicTable: "Periodesystemet",
+        bench: "Arbeidsbenk",
+        benchEmpty: "Trykk på grunnstoffer for å legge dem på benken.",
+        clear: "Tøm",
+        lookup: "Slå opp",
+        lookupComingSoon: "Oppslag mot PubChem kommer i steg 3.",
+        close: "Lukk",
+        addToBench: "Legg på benken",
+        info: "Info",
+        less: (sym) => `Ett mindre ${sym}`,
+        more: (sym) => `Ett mer ${sym}`,
+        molarMass: (m) => `Molmasse ≈ ${m} g/mol`,
+        atoms: (n) => (n === 1 ? "1 atom" : `${n} atomer`),
+        langLabel: (next) => `Språk: norsk. Bytt til ${next}`,
+        number: "Atomnummer",
+        mass: "Atommasse",
+        category: "Kategori",
+        phase: "Fase (romtemp.)",
+        config: "Elektronkonfigurasjon",
+        shells: "Elektroner per skall",
+        valence: "Valenselektroner",
+        electroneg: "Elektronegativitet",
+        lanthanides: "57–71",
+        actinides: "89–103",
+        loadError: "Klarte ikke å laste grunnstoffdata.",
+        phases: { Solid: "Fast", Liquid: "Væske", Gas: "Gass" },
+        cats: {
+          "alkali-metal": "Alkalimetall",
+          "alkaline-earth-metal": "Jordalkalimetall",
+          "transition-metal": "Overgangsmetall",
+          "post-transition-metal": "Annet metall",
+          metalloid: "Halvmetall",
+          nonmetal: "Ikke-metall",
+          "noble-gas": "Edelgass",
+          lanthanide: "Lantanoid",
+          actinide: "Aktinoid",
+          unknown: "Ukjent",
+        },
+      },
+      en: {
+        title: "Chem Lab",
+        periodicTable: "Periodic table",
+        bench: "Workbench",
+        benchEmpty: "Tap elements to put them on the bench.",
+        clear: "Clear",
+        lookup: "Look up",
+        lookupComingSoon: "PubChem lookup arrives in step 3.",
+        close: "Close",
+        addToBench: "Add to bench",
+        info: "Info",
+        less: (sym) => `One less ${sym}`,
+        more: (sym) => `One more ${sym}`,
+        molarMass: (m) => `Molar mass ≈ ${m} g/mol`,
+        atoms: (n) => (n === 1 ? "1 atom" : `${n} atoms`),
+        langLabel: (next) => `Language: English. Switch to ${next}`,
+        number: "Atomic number",
+        mass: "Atomic mass",
+        category: "Category",
+        phase: "Phase (room temp.)",
+        config: "Electron configuration",
+        shells: "Electrons per shell",
+        valence: "Valence electrons",
+        electroneg: "Electronegativity",
+        lanthanides: "57–71",
+        actinides: "89–103",
+        loadError: "Could not load element data.",
+        phases: { Solid: "Solid", Liquid: "Liquid", Gas: "Gas" },
+        cats: {
+          "alkali-metal": "Alkali metal",
+          "alkaline-earth-metal": "Alkaline earth metal",
+          "transition-metal": "Transition metal",
+          "post-transition-metal": "Post-transition metal",
+          metalloid: "Metalloid",
+          nonmetal: "Nonmetal",
+          "noble-gas": "Noble gas",
+          lanthanide: "Lanthanide",
+          actinide: "Actinide",
+          unknown: "Unknown",
+        },
+      },
+    };
+
+    // ---------- storage (always via try/catch) ----------
+    const KEY_BENCH = "kjemilab.bench_v1";
+    const KEY_LANG = "kjemilab.lang_v1";
+    function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+    function storageSet(key, value) { try { localStorage.setItem(key, value); } catch { /* ignore */ } }
+    function storageRemove(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } }
+
+    function loadBench() {
+      try {
+        const raw = JSON.parse(storageGet(KEY_BENCH) || "{}");
+        return raw && typeof raw === "object" ? raw : {};
+      } catch { return {}; }
+    }
+
+    // ---------- state ----------
+    const state = {
+      lang: LANGS[storageGet(KEY_LANG)] ? storageGet(KEY_LANG) : "no",
+      bench: loadBench(),          // { symbol: count }
+      elements: [],                // loaded from data/elements.json
+      bySymbol: new Map(),
+    };
+
+    function t(key, ...args) {
+      const v = I18N[state.lang][key] ?? I18N.no[key];
+      return typeof v === "function" ? v(...args) : v;
+    }
+
+    function save() {
+      if (Object.keys(state.bench).length) storageSet(KEY_BENCH, JSON.stringify(state.bench));
+      else storageRemove(KEY_BENCH);
+    }
+
+    // ---------- chemistry helpers ----------
+    // Map the dataset's category strings to a small set of CSS/i18n keys.
+    function catKey(category) {
+      if (!category || category.startsWith("unknown")) return "unknown";
+      if (category.endsWith("nonmetal")) return "nonmetal"; // diatomic + polyatomic
+      return category.replace(/[^a-z]+/g, "-");
+    }
+
+    // Hill system: C first, then H, then the rest alphabetically.
+    // Without carbon: everything alphabetically (H included).
+    function hillOrder(symbols) {
+      const hasC = symbols.includes("C");
+      return [...symbols].sort((a, b) => {
+        if (hasC) {
+          const rank = (s) => (s === "C" ? 0 : s === "H" ? 1 : 2);
+          if (rank(a) !== rank(b)) return rank(a) - rank(b);
+        }
+        return a.localeCompare(b);
+      });
+    }
+
+    const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
+    function toSubscript(n) { return String(n).replace(/\d/g, (d) => SUBSCRIPT[d]); }
+
+    // Plain formula ("C2H6O") for API lookups, pretty formula ("C₂H₆O") for display.
+    function formula(bench, pretty = false) {
+      return hillOrder(Object.keys(bench))
+        .map((s) => s + (bench[s] > 1 ? (pretty ? toSubscript(bench[s]) : bench[s]) : ""))
+        .join("");
+    }
+
+    function molarMass(bench) {
+      let sum = 0;
+      for (const [sym, n] of Object.entries(bench)) sum += (state.bySymbol.get(sym)?.atomic_mass || 0) * n;
+      return sum;
+    }
+
+    // ---------- actions ----------
+    function addToBench(sym) {
+      state.bench[sym] = (state.bench[sym] || 0) + 1;
+      save(); render();
+    }
+    function removeFromBench(sym) {
+      if (!state.bench[sym]) return;
+      state.bench[sym] -= 1;
+      if (state.bench[sym] <= 0) delete state.bench[sym];
+      save(); render();
+    }
+    function clearBench() { state.bench = {}; save(); render(); }
+
+    // ---------- rendering ----------
+    const $ = (id) => document.getElementById(id);
+
+    function buildTable() {
+      const grid = $("periodicTable");
+      grid.replaceChildren();
+      for (const el of state.elements) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "el";
+        btn.dataset.symbol = el.symbol;
+        btn.style.gridColumn = el.xpos;
+        btn.style.gridRow = el.ypos;
+        btn.style.setProperty("--cat", `var(--cat-${catKey(el.category)})`);
+        const num = document.createElement("span");
+        num.className = "num";
+        num.textContent = el.number;
+        const sym = document.createElement("span");
+        sym.className = "sym";
+        sym.textContent = el.symbol;
+        btn.append(num, sym);
+        btn.addEventListener("click", () => addToBench(el.symbol));
+        // Long press / right click shows details
+        btn.addEventListener("contextmenu", (e) => { e.preventDefault(); openElement(el.symbol); });
+        grid.append(btn);
+      }
+      // Placeholders for the f-block in group 3
+      for (const [row, key] of [[6, "lanthanides"], [7, "actinides"]]) {
+        const ph = document.createElement("div");
+        ph.className = "placeholder";
+        ph.style.gridColumn = 3;
+        ph.style.gridRow = row;
+        ph.dataset.i18n = key;
+        ph.textContent = t(key);
+        grid.append(ph);
+      }
+    }
+
+    function renderLegend() {
+      const legend = $("legend");
+      legend.replaceChildren();
+      for (const [key, label] of Object.entries(t("cats"))) {
+        const span = document.createElement("span");
+        const swatch = document.createElement("i");
+        swatch.style.setProperty("--cat", `var(--cat-${key})`);
+        span.append(swatch, document.createTextNode(label));
+        legend.append(span);
+      }
+    }
+
+    function render() {
+      // Count badges on the table
+      for (const btn of document.querySelectorAll(".el")) {
+        const n = state.bench[btn.dataset.symbol] || 0;
+        let badge = btn.querySelector(".badge");
+        if (n && !badge) { badge = document.createElement("span"); badge.className = "badge"; btn.append(badge); }
+        if (badge) { if (n) badge.textContent = n; else badge.remove(); }
+      }
+
+      // Bench chips
+      const items = $("benchItems");
+      items.replaceChildren();
+      const symbols = hillOrder(Object.keys(state.bench));
+      if (!symbols.length) {
+        const p = document.createElement("p");
+        p.className = "bench-empty";
+        p.textContent = t("benchEmpty");
+        items.append(p);
+      }
+      for (const sym of symbols) {
+        const el = state.bySymbol.get(sym);
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.style.setProperty("--cat", `var(--cat-${catKey(el?.category)})`);
+
+        const minus = document.createElement("button");
+        minus.type = "button"; minus.className = "step"; minus.textContent = "−";
+        minus.setAttribute("aria-label", t("less", sym));
+        minus.addEventListener("click", () => removeFromBench(sym));
+
+        const label = document.createElement("button");
+        label.type = "button"; label.className = "chip-sym"; label.textContent = sym;
+        label.setAttribute("aria-label", `${t("info")}: ${el?.name ?? sym}`);
+        label.addEventListener("click", () => openElement(sym));
+
+        const count = document.createElement("span");
+        count.className = "chip-count"; count.textContent = state.bench[sym];
+
+        const plus = document.createElement("button");
+        plus.type = "button"; plus.className = "step"; plus.textContent = "+";
+        plus.setAttribute("aria-label", t("more", sym));
+        plus.addEventListener("click", () => addToBench(sym));
+
+        chip.append(minus, label, count, plus);
+        items.append(chip);
+      }
+
+      // Formula
+      const total = Object.values(state.bench).reduce((a, b) => a + b, 0);
+      $("formula").textContent = formula(state.bench, true);
+      $("formulaMeta").textContent = total ? `${t("atoms", total)} · ${t("molarMass", molarMass(state.bench).toFixed(2))}` : "";
+      $("clearBtn").disabled = total === 0;
+      $("lookupBtn").disabled = true; // TODO step 3: enable when lookup is implemented
+    }
+
+    function openElement(sym) {
+      const el = state.bySymbol.get(sym);
+      if (!el) return;
+      const dlg = $("elementDialog");
+      const key = catKey(el.category);
+      dlg.style.setProperty("--cat", `var(--cat-${key})`);
+      $("dlgTile").textContent = el.symbol;
+      $("dlgName").textContent = el.name; // TODO step 2: Norwegian names
+      $("dlgSub").textContent = t("cats")[key];
+
+      const shells = el.shells || [];
+      const facts = [
+        [t("number"), el.number],
+        [t("mass"), el.atomic_mass],
+        [t("phase"), t("phases")[el.phase] ?? el.phase],
+        [t("config"), el.electron_configuration_semantic],
+        [t("shells"), shells.join(", ")],
+        [t("valence"), shells.at(-1)], // rough: outer shell only, not correct for d/f-block
+        [t("electroneg"), el.electronegativity_pauling ?? "–"],
+      ];
+      const dl = $("dlgFacts");
+      dl.replaceChildren();
+      for (const [k, v] of facts) {
+        const dt = document.createElement("dt"); dt.textContent = k;
+        const dd = document.createElement("dd"); dd.textContent = v ?? "–";
+        dl.append(dt, dd);
+      }
+      $("dlgSummary").textContent = el.summary || ""; // TODO step 4: Norwegian summary from Wikipedia
+      $("dlgAdd").onclick = () => { addToBench(sym); dlg.close(); };
+      dlg.showModal();
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = state.lang === "no" ? "no" : state.lang;
+      for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+      document.title = t("title");
+      const codes = Object.keys(LANGS);
+      const next = codes[(codes.indexOf(state.lang) + 1) % codes.length];
+      $("langBtn").textContent = LANGS[state.lang].flag;
+      $("langBtn").setAttribute("aria-label", t("langLabel", LANGS[next].name));
+      renderLegend();
+      render();
+    }
+
+    // ---------- startup ----------
+    async function init() {
+      $("clearBtn").addEventListener("click", clearBench);
+      $("dlgClose").addEventListener("click", () => $("elementDialog").close());
+      $("langBtn").addEventListener("click", () => {
+        const codes = Object.keys(LANGS);
+        state.lang = codes[(codes.indexOf(state.lang) + 1) % codes.length];
+        storageSet(KEY_LANG, state.lang);
+        applyLanguage();
+      });
+
+      try {
+        const res = await fetch("data/elements.json");
+        if (!res.ok) throw new Error(res.status);
+        state.elements = (await res.json()).elements;
+      } catch {
+        $("periodicTable").textContent = t("loadError");
+        return;
+      }
+      state.bySymbol = new Map(state.elements.map((e) => [e.symbol, e]));
+      // Drop bench entries that no longer exist (defensive against bad stored data)
+      for (const sym of Object.keys(state.bench)) {
+        if (!state.bySymbol.has(sym) || !(state.bench[sym] > 0)) delete state.bench[sym];
+      }
+      buildTable();
+      applyLanguage();
+    }
+
+    init();
+
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
