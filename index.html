@@ -21,7 +21,7 @@
       --accent-ink: #0f1720;
       --danger: #f87171;
       --radius: 10px;
-      --cell: 44px;
+      --cell-base: 44px; /* large tiles; the table's --cell is derived from it */
       --gap: 3px;
 
       /* Element categories */
@@ -61,19 +61,24 @@
       background: var(--panel); border: 1px solid var(--panel-2); border-radius: 999px;
       min-width: 44px; min-height: 44px; font-size: 1.2rem;
     }
+    .icon-btn[aria-pressed="true"] { background: var(--panel-2); border-color: var(--accent); }
+    .topbar-actions { display: flex; gap: 8px; }
+    /* Wide enough for large tiles anyway: the toggle would do nothing */
+    @media (min-width: 1360px) { #tableModeBtn { display: none; } }
 
     /* Layout: table on top, bench below (mobile); side by side on wide screens */
     main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-    .table-wrap { overflow-x: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
+    .table-wrap { overflow-x: auto; padding: 12px; -webkit-overflow-scrolling: touch; container: table / inline-size; }
     @media (min-width: 1100px) {
       main { flex-direction: row; }
       .table-wrap { flex: 1; }
       .bench { width: 340px; border-left: 1px solid var(--panel-2); border-top: 0 !important; position: static !important; }
-      :root { --cell: 52px; }
+      :root { --cell-base: 52px; }
     }
 
     /* Periodic table */
     .pt {
+      --cell: var(--cell-base);
       display: grid;
       grid-template-columns: repeat(18, var(--cell));
       grid-template-rows: repeat(7, var(--cell)) calc(var(--cell) / 3) repeat(2, var(--cell));
@@ -92,6 +97,15 @@
     }
     .el:hover, .el:focus-visible { background: var(--panel-2); outline: 2px solid var(--cat); outline-offset: 0; }
     .el:active { transform: scale(.92); }
+    /* No iOS callout or text selection on long press */
+    .el { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+    /* Long press feedback: fills with the category colour until the details open (LONG_PRESS_MS) */
+    .el.pressing::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: var(--cat); opacity: 0;
+      animation: press-fill .33s ease-in .12s forwards;
+    }
+    @keyframes press-fill { to { opacity: .35; } }
     .el .num { position: absolute; top: 3px; left: 4px; font-size: .55rem; color: var(--muted); }
     .el .sym { font-size: 1.05rem; font-weight: 700; }
     .el .badge {
@@ -104,6 +118,19 @@
       font-size: .55rem; display: flex; align-items: center; justify-content: center; text-align: center;
     }
 
+    /* "Fit width" mode (body.table-fit, the default): all 18 columns fit the container, never larger than the
+       large tiles. 100cqi is the content width of .table-wrap. */
+    .table-fit .pt { --cell: min(var(--cell-base), calc((100cqi - 17 * var(--gap)) / 18)); }
+    /* Small tiles (below about 40 px: phones in portrait and landscape): symbol only, scaled to the tile */
+    @container table (max-width: 780px) {
+      .table-fit .pt { --gap: 2px; }
+      .table-fit .el { border-top-width: 2px; border-radius: 3px; }
+      .table-fit .el .num { display: none; }
+      .table-fit .el .sym { font-size: calc(var(--cell) * .52); }
+      .table-fit .el .badge { top: -5px; right: -5px; min-width: 11px; height: 11px; padding: 0 2px; font-size: .45rem; }
+      .table-fit .placeholder { font-size: calc(var(--cell) * .26); border-radius: 3px; }
+    }
+
     .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; margin: 12px auto 0; max-width: 900px; }
     .legend span { font-size: .75rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
     .legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--cat); display: inline-block; }
@@ -114,6 +141,11 @@
       border-top: 1px solid var(--panel-2);
       padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
       position: sticky; bottom: 0;
+    }
+    /* Phone in landscape: a sticky bench would cover almost the whole screen, so it scrolls with the page.
+       Must come after the .bench rule above to win. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      .bench { position: static; }
     }
     .bench h2 { margin: 0 0 8px; font-size: .9rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
     .bench-items { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; }
@@ -135,6 +167,7 @@
     .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
     .btn:disabled { opacity: .45; cursor: not-allowed; }
     .hint { color: var(--muted); font-size: .8rem; margin: 8px 0 0; }
+    .table-hint { text-align: center; padding: 0 12px; }
 
     /* Element dialog */
     dialog {
@@ -159,7 +192,10 @@
 <body>
   <header class="topbar">
     <h1 data-i18n="title">Kjemilab</h1>
-    <button id="langBtn" class="icon-btn" type="button"></button>
+    <div class="topbar-actions">
+      <button id="tableModeBtn" class="icon-btn" type="button" aria-pressed="false">🔍</button>
+      <button id="langBtn" class="icon-btn" type="button"></button>
+    </div>
   </header>
 
   <main>
@@ -167,6 +203,7 @@
       <h2 id="ptHeading" class="visually-hidden" data-i18n="periodicTable">Periodesystemet</h2>
       <div id="periodicTable" class="pt"></div>
       <div id="legend" class="legend"></div>
+      <p class="hint table-hint" data-i18n="tableHint">Hold inne på et grunnstoff (eller høyreklikk) for å se detaljer.</p>
     </section>
 
     <section class="bench" aria-labelledby="benchHeading">
@@ -212,6 +249,7 @@
         clear: "Tøm",
         lookup: "Slå opp",
         lookupComingSoon: "Oppslag mot PubChem kommer i steg 3.",
+        tableHint: "Hold inne på et grunnstoff (eller høyreklikk) for å se detaljer.",
         close: "Lukk",
         addToBench: "Legg på benken",
         info: "Info",
@@ -220,6 +258,7 @@
         molarMass: (m) => `Molmasse ≈ ${m} g/mol`,
         atoms: (n) => (n === 1 ? "1 atom" : `${n} atomer`),
         langLabel: (next) => `Språk: norsk. Bytt til ${next}`,
+        largeTiles: "Store ruter (scroll sidelengs)",
         number: "Atomnummer",
         mass: "Atommasse",
         category: "Kategori",
@@ -253,6 +292,7 @@
         clear: "Clear",
         lookup: "Look up",
         lookupComingSoon: "PubChem lookup arrives in step 3.",
+        tableHint: "Press and hold an element (or right-click) to see details.",
         close: "Close",
         addToBench: "Add to bench",
         info: "Info",
@@ -261,6 +301,7 @@
         molarMass: (m) => `Molar mass ≈ ${m} g/mol`,
         atoms: (n) => (n === 1 ? "1 atom" : `${n} atoms`),
         langLabel: (next) => `Language: English. Switch to ${next}`,
+        largeTiles: "Large tiles (scroll sideways)",
         number: "Atomic number",
         mass: "Atomic mass",
         category: "Category",
@@ -291,6 +332,8 @@
     // ---------- storage (always via try/catch) ----------
     const KEY_BENCH = "kjemilab.bench_v1";
     const KEY_LANG = "kjemilab.lang_v1";
+    const KEY_TABLEMODE = "kjemilab.tablemode_v1";
+    const TABLE_MODES = ["fit", "large"];
     function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
     function storageSet(key, value) { try { localStorage.setItem(key, value); } catch { /* ignore */ } }
     function storageRemove(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } }
@@ -306,6 +349,7 @@
     const state = {
       lang: LANGS[storageGet(KEY_LANG)] ? storageGet(KEY_LANG) : "no",
       bench: loadBench(),          // { symbol: count }
+      tableMode: TABLE_MODES.includes(storageGet(KEY_TABLEMODE)) ? storageGet(KEY_TABLEMODE) : "fit",
       elements: [],                // loaded from data/elements.json
       bySymbol: new Map(),
     };
@@ -318,6 +362,13 @@
     function save() {
       if (Object.keys(state.bench).length) storageSet(KEY_BENCH, JSON.stringify(state.bench));
       else storageRemove(KEY_BENCH);
+      if (state.tableMode === "fit") storageRemove(KEY_TABLEMODE); // the default needs no key
+      else storageSet(KEY_TABLEMODE, state.tableMode);
+    }
+
+    // Element name in the current language (Norwegian falls back to English).
+    function elementName(el) {
+      return (state.lang === "no" && el.name_no) || el.name;
     }
 
     // ---------- chemistry helpers ----------
@@ -392,8 +443,11 @@
         sym.textContent = el.symbol;
         btn.append(num, sym);
         btn.addEventListener("click", () => addToBench(el.symbol));
-        // Long press / right click shows details
-        btn.addEventListener("contextmenu", (e) => { e.preventDefault(); openElement(el.symbol); });
+        // Right click (and Android's long press) shows details; iOS long press is handled by setupLongPress()
+        btn.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          if (!$("elementDialog").open) openElement(el.symbol);
+        });
         grid.append(btn);
       }
       // Placeholders for the f-block in group 3
@@ -405,6 +459,17 @@
         ph.dataset.i18n = key;
         ph.textContent = t(key);
         grid.append(ph);
+      }
+    }
+
+    // Name for screen readers and as a tooltip, in the current language. Called on every language change.
+    function updateTableLabels() {
+      for (const btn of $("periodicTable").querySelectorAll("button.el")) {
+        const el = state.bySymbol.get(btn.dataset.symbol);
+        if (!el) continue;
+        const name = elementName(el);
+        btn.setAttribute("aria-label", `${name} (${el.symbol})`);
+        btn.title = name;
       }
     }
 
@@ -420,7 +485,59 @@
       }
     }
 
+    // ---------- long press ----------
+    // iOS Safari fires no contextmenu on touch, so details open on a long press built on pointer events
+    // (works for touch and mouse). A short tap is still a normal click that adds to the bench.
+    const LONG_PRESS_MS = 450;
+    const MOVE_TOLERANCE_PX = 10;
+    const press = { timer: 0, pointerId: null, x: 0, y: 0, btn: null };
+    let suppressClickUntil = 0;
+
+    function cancelPress() {
+      clearTimeout(press.timer);
+      press.btn?.classList.remove("pressing");
+      Object.assign(press, { timer: 0, pointerId: null, btn: null });
+    }
+
+    function setupLongPress(grid) {
+      grid.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return; // right click goes via contextmenu
+        const btn = e.target.closest("button.el");
+        if (!btn) return;
+        cancelPress();
+        Object.assign(press, { pointerId: e.pointerId, x: e.clientX, y: e.clientY, btn });
+        btn.classList.add("pressing");
+        press.timer = setTimeout(() => {
+          const sym = btn.dataset.symbol;
+          cancelPress();
+          suppressClickUntil = Date.now() + 800;
+          openElement(sym);
+        }, LONG_PRESS_MS);
+      });
+      // Moving the finger means scrolling the table, not pressing
+      grid.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== press.pointerId) return;
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE_TOLERANCE_PX) cancelPress();
+      });
+      for (const type of ["pointerup", "pointercancel"]) {
+        grid.addEventListener(type, (e) => { if (e.pointerId === press.pointerId) cancelPress(); });
+      }
+      grid.addEventListener("pointerleave", cancelPress);
+      // Swallow the click that follows a long press, wherever it lands: iOS may deliver it to the
+      // dialog that just opened under the finger (e.g. "Add to bench").
+      document.addEventListener("click", (e) => {
+        if (Date.now() >= suppressClickUntil) return;
+        suppressClickUntil = 0;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
+    }
+
     function render() {
+      // Table size: fit the screen width, or large tiles with sideways scrolling
+      document.body.classList.toggle("table-fit", state.tableMode === "fit");
+      $("tableModeBtn").setAttribute("aria-pressed", String(state.tableMode === "large"));
+
       // Count badges on the table
       for (const btn of document.querySelectorAll(".el")) {
         const n = state.bench[btn.dataset.symbol] || 0;
@@ -452,7 +569,7 @@
 
         const label = document.createElement("button");
         label.type = "button"; label.className = "chip-sym"; label.textContent = sym;
-        label.setAttribute("aria-label", `${t("info")}: ${el?.name ?? sym}`);
+        label.setAttribute("aria-label", `${t("info")}: ${el ? elementName(el) : sym}`);
         label.addEventListener("click", () => openElement(sym));
 
         const count = document.createElement("span");
@@ -482,7 +599,7 @@
       const key = catKey(el.category);
       dlg.style.setProperty("--cat", `var(--cat-${key})`);
       $("dlgTile").textContent = el.symbol;
-      $("dlgName").textContent = el.name; // TODO step 2: Norwegian names
+      $("dlgName").textContent = elementName(el);
       $("dlgSub").textContent = t("cats")[key];
 
       const shells = el.shells || [];
@@ -515,7 +632,10 @@
       const next = codes[(codes.indexOf(state.lang) + 1) % codes.length];
       $("langBtn").textContent = LANGS[state.lang].flag;
       $("langBtn").setAttribute("aria-label", t("langLabel", LANGS[next].name));
+      $("tableModeBtn").setAttribute("aria-label", t("largeTiles"));
+      $("tableModeBtn").title = t("largeTiles");
       renderLegend();
+      updateTableLabels();
       render();
     }
 
@@ -523,6 +643,10 @@
     async function init() {
       $("clearBtn").addEventListener("click", clearBench);
       $("dlgClose").addEventListener("click", () => $("elementDialog").close());
+      $("tableModeBtn").addEventListener("click", () => {
+        state.tableMode = state.tableMode === "fit" ? "large" : "fit";
+        save(); render();
+      });
       $("langBtn").addEventListener("click", () => {
         const codes = Object.keys(LANGS);
         state.lang = codes[(codes.indexOf(state.lang) + 1) % codes.length];
@@ -544,6 +668,7 @@
         if (!state.bySymbol.has(sym) || !(state.bench[sym] > 0)) delete state.bench[sym];
       }
       buildTable();
+      setupLongPress($("periodicTable"));
       applyLanguage();
     }
 

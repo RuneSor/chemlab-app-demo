@@ -2,7 +2,7 @@
 // All caches share the prefix "kjemilab-": CacheStorage is shared by every app on runesor.github.io,
 // so we only ever delete our own caches.
 const PREFIX = "kjemilab-";
-const CACHE = `${PREFIX}v1`;
+const CACHE = `${PREFIX}v4`;
 const APP_SHELL = [
   "./",
   "./index.html",
